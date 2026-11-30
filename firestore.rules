@@ -1,0 +1,265 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified bootstrap admin check (zero DB reads — safe inside allow list)
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'osohigh273@gmail.com';
+    }
+
+    // Full admin check for single-document operations
+    function isAdmin() {
+      return isBootstrapAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll(['artistName', 'domain', 'isLiveNow', 'updatedAt'])
+        && data.keys().hasOnly([
+          'artistName', 'domain', 'tagline', 'bio',
+          'heroImageUrl', 'galleryImage1Url', 'galleryImage2Url', 'galleryImage3Url', 'galleryImage4Url',
+          'instagramUrl', 'youtubeUrl', 'xUrl', 'tiktokUrl', 'contactEmail',
+          'isLiveNow', 'liveHeadline', 'updatedAt'
+        ])
+        && data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 120
+        && data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 120
+        && isOptionalString(data, 'tagline', 240)
+        && isOptionalString(data, 'bio', 4000)
+        && isOptionalString(data, 'heroImageUrl', 500)
+        && isOptionalString(data, 'galleryImage1Url', 500)
+        && isOptionalString(data, 'galleryImage2Url', 500)
+        && isOptionalString(data, 'galleryImage3Url', 500)
+        && isOptionalString(data, 'galleryImage4Url', 500)
+        && isOptionalString(data, 'instagramUrl', 300)
+        && isOptionalString(data, 'youtubeUrl', 300)
+        && isOptionalString(data, 'xUrl', 300)
+        && isOptionalString(data, 'tiktokUrl', 300)
+        && isOptionalString(data, 'contactEmail', 200)
+        && data.isLiveNow is bool
+        && isOptionalString(data, 'liveHeadline', 200)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTrack(data) {
+      return data.keys().hasAll([
+          'title', 'trackNumber', 'storageKey', 'accessLevel', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'releaseTitle', 'releaseYear', 'trackNumber', 'duration',
+          'formatLabel', 'coverUrl', 'storageKey', 'accessLevel', 'published',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isOptionalString(data, 'releaseTitle', 160)
+        && isOptionalString(data, 'releaseYear', 16)
+        && data.trackNumber is number && data.trackNumber >= 0 && data.trackNumber <= 10000
+        && isOptionalString(data, 'duration', 20)
+        && isOptionalString(data, 'formatLabel', 40)
+        && isOptionalString(data, 'coverUrl', 500)
+        && data.storageKey is string && data.storageKey.size() >= 1 && data.storageKey.size() <= 200
+        && data.storageKey.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.accessLevel in ['member', 'preview']
+        && data.published is bool
+        && isOptionalString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'title', 'sourceType', 'accessLevel', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'duration', 'releaseDate', 'thumbnailUrl',
+          'sourceType', 'cloudflareStreamUid', 'storageKey', 'accessLevel',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isOptionalString(data, 'description', 1500)
+        && isOptionalString(data, 'duration', 20)
+        && isOptionalString(data, 'releaseDate', 40)
+        && isOptionalString(data, 'thumbnailUrl', 500)
+        && data.sourceType in ['cloudflare', 'upload']
+        && isOptionalString(data, 'cloudflareStreamUid', 120)
+        && isOptionalString(data, 'storageKey', 200)
+        && data.accessLevel in ['member', 'preview']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidLiveEvent(data) {
+      return data.keys().hasAll([
+          'title', 'scheduledFor', 'status', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'scheduledFor', 'status', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isOptionalString(data, 'description', 1000)
+        && data.scheduledFor is string && data.scheduledFor.size() >= 1 && data.scheduledFor.size() <= 64
+        && data.status in ['scheduled', 'live', 'ended']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isOptionalString(data, 'displayName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Publicly readable artist profile & media slots; admin-writable only
+    match /siteProfile/{profileId} {
+      allow get: if isValidId(profileId) && profileId == 'main';
+      allow list: if false;
+      allow create: if isVerified() && isValidId(profileId) && profileId == 'main'
+        && isValidSiteProfile(incoming())
+        && isAdmin();
+      allow update: if isVerified() && isValidId(profileId) && profileId == 'main'
+        && isValidSiteProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'artistName', 'domain', 'tagline', 'bio',
+          'heroImageUrl', 'galleryImage1Url', 'galleryImage2Url', 'galleryImage3Url', 'galleryImage4Url',
+          'instagramUrl', 'youtubeUrl', 'xUrl', 'tiktokUrl', 'contactEmail',
+          'isLiveNow', 'liveHeadline', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // 2. Music catalog metadata (private MP3s never exposed here)
+    match /tracks/{trackId} {
+      allow get: if isValidId(trackId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrapAdmin();
+      allow create: if isVerified() && isValidId(trackId)
+        && isValidTrack(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(trackId)
+        && isValidTrack(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'releaseTitle', 'releaseYear', 'trackNumber', 'duration',
+          'formatLabel', 'coverUrl', 'storageKey', 'accessLevel', 'published',
+          'notes', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(trackId) && isAdmin();
+    }
+
+    // 3. Video catalog metadata (Cloudflare Stream / private upload gated server-side)
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrapAdmin();
+      allow create: if isVerified() && isValidId(videoId)
+        && isValidVideo(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(videoId)
+        && isValidVideo(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'duration', 'releaseDate', 'thumbnailUrl',
+          'sourceType', 'cloudflareStreamUid', 'storageKey', 'accessLevel',
+          'published', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(videoId) && isAdmin();
+    }
+
+    // 4. Live broadcast schedule
+    match /liveEvents/{eventId} {
+      allow get: if isValidId(eventId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrapAdmin();
+      allow create: if isVerified() && isValidId(eventId)
+        && isValidLiveEvent(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerified() && isValidId(eventId)
+        && isValidLiveEvent(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'scheduledFor', 'status', 'published', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(eventId) && isAdmin();
+    }
+
+    // 5. PII-isolated User Accounts
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isVerified() && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 6. Admin registry (bootstrap admin only)
+    match /admins/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isBootstrapAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isBootstrapAdmin() && isValidId(userId) && isValidAdminRecord(incoming(), userId);
+      allow update: if false;
+      allow delete: if isBootstrapAdmin() && isValidId(userId);
+    }
+  }
+}

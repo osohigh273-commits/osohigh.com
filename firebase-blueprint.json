@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "SiteProfile": {
+      "title": "SiteProfile",
+      "description": "Artist profile, brand copy, social links, visual slots, and live banner state for O-S-O-H-I-G-H.",
+      "type": "object",
+      "properties": {
+        "artistName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "domain": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "bio": { "type": "string", "maxLength": 4000 },
+        "heroImageUrl": { "type": "string", "maxLength": 500 },
+        "galleryImage1Url": { "type": "string", "maxLength": 500 },
+        "galleryImage2Url": { "type": "string", "maxLength": 500 },
+        "galleryImage3Url": { "type": "string", "maxLength": 500 },
+        "galleryImage4Url": { "type": "string", "maxLength": 500 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "xUrl": { "type": "string", "maxLength": 300 },
+        "tiktokUrl": { "type": "string", "maxLength": 300 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "isLiveNow": { "type": "boolean" },
+        "liveHeadline": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["artistName", "domain", "isLiveNow", "updatedAt"]
+    },
+    "Track": {
+      "title": "Track",
+      "description": "Music catalog entry referencing private server storage (no public MP3 URLs).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "releaseTitle": { "type": "string", "maxLength": 160 },
+        "releaseYear": { "type": "string", "maxLength": 16 },
+        "trackNumber": { "type": "number" },
+        "duration": { "type": "string", "maxLength": 20 },
+        "formatLabel": { "type": "string", "maxLength": 40 },
+        "coverUrl": { "type": "string", "maxLength": 500 },
+        "storageKey": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[a-zA-Z0-9._-]+$" },
+        "accessLevel": { "type": "string", "enum": ["member", "preview"] },
+        "published": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "trackNumber", "storageKey", "accessLevel", "published", "createdAt", "updatedAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Gated video item backed by Cloudflare Stream UID or private uploaded media key.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "duration": { "type": "string", "maxLength": 20 },
+        "releaseDate": { "type": "string", "maxLength": 40 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "sourceType": { "type": "string", "enum": ["cloudflare", "upload"] },
+        "cloudflareStreamUid": { "type": "string", "maxLength": 120 },
+        "storageKey": { "type": "string", "maxLength": 200 },
+        "accessLevel": { "type": "string", "enum": ["member", "preview"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "sourceType", "accessLevel", "published", "createdAt", "updatedAt"]
+    },
+    "LiveEvent": {
+      "title": "LiveEvent",
+      "description": "Scheduled members-only live broadcast announcement.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "scheduledFor": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "live", "ended"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "scheduledFor", "status", "published", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private member account profile strictly isolated to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID registry managed exclusively by bootstrap admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/siteProfile/{profileId}": {
+      "schema": { "$ref": "#/entities/SiteProfile" },
+      "description": "Publicly readable artist monograph profile and media slot URLs; admin-writable only."
+    },
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Catalog metadata for published tracks (no direct MP3 URLs); admin-writable only."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Catalog metadata for gated videos; admin-writable only."
+    },
+    "/liveEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/LiveEvent" },
+      "description": "Scheduled live broadcast events; admin-writable only."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "PII-isolated user accounts; owner/admin read only, zero self-assigned role or billing fields."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role documents writable only by verified bootstrap admin."
+    }
+  }
+}

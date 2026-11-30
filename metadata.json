@@ -1,0 +1,6 @@
+{
+  "name": "O-S-O-H-I-G-H",
+  "description": "Direct-to-fan music vault, gated video archive, and members-only live stream platform for O-S-O-H-I-G-H (osohigh.com).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
